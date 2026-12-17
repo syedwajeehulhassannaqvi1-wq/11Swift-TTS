@@ -67,7 +67,7 @@ final class Symbols {
         add("_", 3, "underscore", "\u0627\u0646\u0688\u0631 \u0633\u06A9\u0648\u0631", "\u0634\u0631\u0637\u0629 \u0633\u0641\u0644\u064A\u0629", "\u0905\u0902\u0921\u0930\u0938\u094D\u0915\u094B\u0930");
         add("~", 3, "tilde", "\u0679\u0644\u0688\u0627", "\u062A\u0644\u062F\u0629", "\u091F\u093F\u0932\u094D\u0921");
         add("^", 3, "caret", "\u06A9\u06CC\u0631\u0679", "\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0625\u0642\u062D\u0627\u0645", "\u0915\u0948\u0930\u0947\u091F");
-        add("|", 3, "bar", "\u0628\u0627\u0631", "\u0634\u0631\u064A\u0637", "\u092C\u093E\u0930");
+        add("|\u00A6\u2016\u2223\uFF5C\uFE31", 3, "bar", "\u0628\u0627\u0631", "\u0634\u0631\u064A\u0637", "\u092C\u093E\u0930");
         add("([{", 3, "open bracket", "\u0628\u0631\u06CC\u06A9\u0679 \u06A9\u06BE\u0648\u0644\u06CC\u06BA", "\u0641\u062A\u062D \u0642\u0648\u0633", "\u092C\u094D\u0930\u0948\u0915\u0947\u091F \u0916\u094B\u0932\u0947\u0902");
         add(")]}", 3, "close bracket", "\u0628\u0631\u06CC\u06A9\u0679 \u0628\u0646\u062F", "\u0625\u063A\u0644\u0627\u0642 \u0642\u0648\u0633", "\u092C\u094D\u0930\u0948\u0915\u0947\u091F \u092C\u0902\u0926");
         add("\"\u201C\u201D\u201E\u201F\u00AB\u00BB\u2039\u203A\u2018\u2019\u201A'", 3, "quote", "\u06A9\u0648\u0679", "\u0627\u0642\u062A\u0628\u0627\u0633", "\u0915\u094B\u091F");
@@ -188,6 +188,7 @@ final class Symbols {
     /** Symbols that are only decoration (frames, shapes, braille, dingbats, most arrows). They are never read at any level. */
     private static boolean isDecorative(int cp, int level) {
         if (ScriptRouter.isRealEmoji(cp)) return false;
+        if (cp == 0xA6 || cp == 0x2016 || cp == 0x2223 || cp == 0xFF5C || cp == 0xFE31) return level < MOST;   // vertical bars: named at Most, otherwise removed
         if (cp == 0x2605 || cp == 0x2606 || cp == 0x2713 || cp == 0x2714 || cp == 0x2717 || cp == 0x2718) return level < MOST;
         if (cp == 0x2190 || cp == 0x2191 || cp == 0x2192 || cp == 0x2193) return level < MOST;       // the four arrows are named at Most
         if (cp == 0x2122 || cp == 0xA9 || cp == 0xAE) return false;                                 // trademark, copyright, registered
@@ -202,7 +203,7 @@ final class Symbols {
     private static boolean isRepeatable(int cp) {
         switch (cp) {
             case '-': case '=': case '_': case '*': case '~': case '#': case '+': case '|': case '/': case '\\': case '<':
-            case '>': case '^': case '.': case '!': case '?': case ',': case ';': case ':': case '\'': case '"':
+            case '>': case '^': case '.': case 0xA6: case 0x2016: case 0x2223: case 0xFF5C: case 0xFE31: case '!': case '?': case ',': case ';': case ':': case '\'': case '"':
             case 0x060C: case 0x061B: case 0x061F: case 0x06D4: case 0x2026: case 0x2013: case 0x2014: case 0x2022:
             case 0x0964: case 0x0965:
                 return true;

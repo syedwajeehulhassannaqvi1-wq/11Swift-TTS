@@ -13,6 +13,7 @@ No waiting with symbols (Punctuation and Symbols, all five levels).
 - FIX 1: a piece that grew after the symbols were named is cut again with the same limits (first piece about 100, the others 320 characters).
 - FIX 2: a row of different marks (?!?!?!, -=-=-=, ". , . ,", "- - - -") of four or more becomes one mark, before the text is cut.
 - FIX 3: more decoration is removed at every level (reference mark, asterism, geta / postal marks, private-use icons, extra shapes).
+- FIX 4: vertical bars (| ¦ ‖ ∣ ｜) are removed at None / Some, named "bar" at Most / All, and a row of them becomes one.
 - Checked with a test of 12 texts x 5 levels (60 checks: time, longest piece, first piece): before 37 of 60, after 60 of 60.
 
 Version 3.14 (build 2026121801)
