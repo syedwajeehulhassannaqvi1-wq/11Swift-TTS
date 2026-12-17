@@ -14,6 +14,10 @@ No waiting with symbols (Punctuation and Symbols, all five levels).
 - FIX 2: a row of different marks (?!?!?!, -=-=-=, ". , . ,", "- - - -") of four or more becomes one mark, before the text is cut.
 - FIX 3: more decoration is removed at every level (reference mark, asterism, geta / postal marks, private-use icons, extra shapes).
 - FIX 4: vertical bars (| ¦ ‖ ∣ ｜) are removed at None / Some, named "bar" at Most / All, and a row of them becomes one.
+- FIX 5 (the 1-3 second stops inside Urdu text, "Urdu and Arabic reading" on): an Urdu word with ONE kasra on its last letter (izafat: jang-e azadi, shahr-e Lahore) or a damma / kasra on the alef
+  of a pronoun (us, un, is, in) was taken for a surely Arabic word. The Urdu sentence was cut into Urdu / Arabic / Urdu, and when both voices belong to one engine app (Safe Urdu / Arabic
+  switching) the engine had to load the other voice and back again, a stop of seconds at every such word. Such words now follow the words around them. Real Arabic
+  (bismillah, verses, words with two or more vowel signs, fi, min ...) is still Arabic, and Word Voice Rules still win.
 - Checked with a test of 12 texts x 5 levels (60 checks: time, longest piece, first piece): before 37 of 60, after 60 of 60.
 
 Version 3.14 (build 2026121801)

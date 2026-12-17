@@ -390,6 +390,28 @@ final class ScriptRouter {
             "\u0639\u0644\u06CC", "\u0639\u0644\u0649", "\u0627\u0644\u06CC", "\u0627\u0644\u0649",
             "\u062D\u062A\u06CC", "\u062D\u062A\u0649", "\u0645\u062A\u06CC", "\u0645\u062A\u0649"));
 
+    private static final java.util.HashSet<String> URDU_PRONOUNS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "\u0627\u0633", "\u0627\u0646", "\u0627\u0633\u06D2", "\u0627\u0646\u06BE\u06CC\u06BA", "\u0627\u0646\u06C1\u06CC\u06BA",
+            "\u0627\u0646\u06C1\u0648\u06BA", "\u0627\u0633\u06CC", "\u0627\u0646\u06BE\u06CC", "\u0627\u0646\u06C1\u06CC", "\u0627\u0633\u0646\u06D2"));
+
+    /** A word with exactly one vowel sign that Urdu spelling uses: kasra on the last letter (izafat), or damma / kasra on the alef of a pronoun. */
+    private static boolean isUrduMarkWord(String tok) {
+        int pos = -1, cnt = 0;
+        for (int k = 0; k < tok.length(); k++) {
+            if (isHarakat(tok.charAt(k))) { cnt++; pos = k; }
+        }
+        if (cnt != 1) return false;
+        char h = tok.charAt(pos);
+        if (h != '\u0650' && h != '\u064F') return false;
+        // letters before the mark / after the mark
+        boolean lettersAfter = false;
+        for (int k = pos + 1; k < tok.length(); k++) {
+            if (Character.isLetter(tok.charAt(k)) && tok.charAt(k) != '\u0640') { lettersAfter = true; break; }
+        }
+        if (h == '\u0650' && !lettersAfter && lettersOnly(tok).length() >= 2) return true;                    // izafat
+        return URDU_PRONOUNS.contains(lettersOnly(tok)) && pos == 1 && tok.charAt(0) == '\u0627';              // alef + mark: pronoun
+    }
+
     /** The real vowel signs and shadda / sukun / tanween (U+064B..U+065F): the "diacritics" of Tier 2. */
     static boolean isHarakat(char ch) {
         return ch >= 0x064B && ch <= 0x065F;
@@ -511,7 +533,11 @@ final class ScriptRouter {
             }
             // Tier 2: ANY word with Arabic diacritics (even one letter and one mark: عَن، مِن، فِي) is Arabic.
             // A lone dagger alef or Quranic sign (Urdu "taala", "rahman") is not enough; two signs are.
-            if (hk >= 1 || hk + qk >= 2) { lab[i] = 'A'; strong[i] = true; continue; }
+            // Exception (Urdu spelling, not Arabic): ONE kasra on the last letter (izafat: \u062C\u0646\u06AF\u0650 \u0622\u0632\u0627\u062F\u06CC) or a lone damma / kasra on the
+            // first alef of an Urdu pronoun (\u0627\u064F\u0633 \u0627\u064F\u0646 \u0627\u0650\u0633 \u0627\u0650\u0646 ...) is a mark that Urdu text often carries. Such a word is not "surely Arabic": it follows the
+            // words around it, so one Urdu sentence is not cut into Urdu / Arabic / Urdu (every cut makes a shared engine reload its voice, a pause of seconds).
+            boolean urduMark = hk == 1 && qk == 0 && ar == 0 && isUrduMarkWord(tok);
+            if (!urduMark && (hk >= 1 || hk + qk >= 2)) { lab[i] = 'A'; strong[i] = true; continue; }
             // Tier 3: letters that belong to only one of the two scripts
             if (qk >= 1 && tok.indexOf('\u0670') >= 0 && DAGGER_ARABIC.contains(lettersOnly(tok))) { lab[i] = 'A'; strong[i] = true; }
             else if (ur > ar) { lab[i] = 'U'; weakU[i] = urS == 0; }
