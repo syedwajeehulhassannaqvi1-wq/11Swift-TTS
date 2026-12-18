@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Swift TTS</string>
-    <string name="accessibility_description">Swift TTS uses this service only to stay running in the background so that the text-to-speech engine does not stop. It does not read your screen and does not collect any information.</string>
-</resources>
