@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Swift TTS</string>
-    <string name="accessibility_description">Swift TTS uses this service to stay running so that the text-to-speech engine does not stop. If you switch on Dial Pad sounds, it also notices which key you press in the phone\'s dialer, to play that key\'s tone. Nothing is saved or sent.</string>
-</resources>
