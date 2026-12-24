@@ -37,7 +37,7 @@ jobs:
           GHM_VERSION: ${{ github.event.inputs.version }}
         run: python3 .github/ghm-autoupdate/inject.py
       - name: Build APK
-        working-directory: "SwiftTTS"
+        working-directory: "SwiftTTS_3_25/SwiftTTS"
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then chmod +x gradlew; ./gradlew assembleRelease --no-daemon; else gradle assembleRelease --no-daemon; fi
       - name: Sign Release APK
