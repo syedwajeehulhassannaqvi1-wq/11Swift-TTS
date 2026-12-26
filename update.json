@@ -1,4 +1,4 @@
 {
-  "versionName": "1.16",
-  "whatsNew": "‏Google TTS ڈیفالٹ: نئی زبان پر tick کرنے سے Google TTS خود منتخب ہو جائے گا۔ پہلے سے منتخب انجن نہیں بدلے گا۔ اگر Google TTS فون میں نہ ہوا تو انجن خود منتخب کرنا ہوگا۔\nآواز کی کوالٹی: ساؤنڈ فائلیں اور ان کی processing نہیں بدلی۔\n10 یا زیادہ ہندسے: ٹون صرف تب بجے گی جب Focus والا متن مکمل فون نمبر ہو۔ ساتھ \"Mobile\" یا \"button\" جیسا چھوٹا لیبل چل جائے گا، مگر جملے کے اندر لکھے نمبر پر ٹون نہیں بجے گی۔\nاگر Play Dial Pad sounds بھی آن ہے تو اکیلے 1 یا 2 پر اس آپشن کی ٹون بجے گی۔ اکیلے ہندسے پر مکمل خاموشی چاہیے تو صرف Play sounds for 10 or more digits آن رکھیں۔\n‏Google TTS ہر زبان کی آواز فراہم نہیں کرتا۔ کوئی زبان خاموش رہے تو اس کی voice ڈاؤن لوڈ کریں یا دوسرا انجن چنیں۔\n‏Google TTS ہر زبان کی آواز فراہم نہیں کرتا۔ کوئی زبان خاموش رہے تو اس کی voice ڈاؤن لوڈ کریں یا دوسرا انجن چنیں۔"
+  "versionName": "1.17",
+  "whatsNew": "Assalam-o-Alaikum users, kaise hain? What's new mein kuch khaas nahi hai. Mere paas bugs ko fix karne ki koshish ki hai. Ho sakta hai iske baad next update bhi hum faraham karein. Apne feedback se zaroor agah karein; kin cheezon ki is mein kami hai, kin cheezon ko behtar banaya ja sakta hai, aur kaun se mushkilat aap log face kar rahe hain, to zaroor agah karein aur next update ka bhi wait karein."
 }
