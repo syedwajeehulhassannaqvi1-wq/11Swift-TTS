@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swift TTS</string>
+    <string name="accessibility_description">Swift TTS uses this service to stay running in the background, to set the accessibility volume, and (only when the separate volume box is ticked and Bluetooth is connected) to handle the volume buttons. It does not read your screen or collect any information.</string>
+</resources>
