@@ -39,7 +39,15 @@ jobs:
       - name: Build APK
         working-directory: "SwiftTTS"
         run: |
-          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then chmod +x gradlew; ./gradlew assembleRelease --no-daemon; else gradle assembleRelease --no-daemon; fi
+          build() { if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then chmod +x gradlew; ./gradlew assembleRelease --no-daemon; else gradle assembleRelease --no-daemon; fi; }
+          if ! build; then
+            if [ "$GHM_INJECT" = "failed" ]; then exit 1; fi
+            echo "::warning::The build failed with Auto Update added. Building again without Auto Update."
+            git -C "$GITHUB_WORKSPACE" checkout -- .
+            git -C "$GITHUB_WORKSPACE" clean -fdq -e APK
+            echo "GHM_INJECT=failed" >> "$GITHUB_ENV"
+            build
+          fi
       - name: Sign Release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -86,6 +94,7 @@ jobs:
           git pull --rebase --autostash origin "main" || true
           git push origin "HEAD:refs/heads/main"
       - name: Publish release for Auto Update
+        if: env.GHM_INJECT != 'failed'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
