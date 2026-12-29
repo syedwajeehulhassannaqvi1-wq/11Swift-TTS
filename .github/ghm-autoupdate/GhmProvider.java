@@ -61,7 +61,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * GitHub Manager Auto Update (kit version 8).
+ * GitHub Manager Auto Update (kit version 11).
  * Added to the app automatically at build time. It
  *  - checks the latest GitHub Release of this repository every time the app is opened (and again every 30 minutes),
  *  - keeps retrying with growing pauses, and as soon as the network comes back, if a check failed,
@@ -100,12 +100,15 @@ public class GhmProvider extends ContentProvider {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static Application app;
     private static Activity current;
-    private static boolean working = false;
+    private static boolean checking = false;     // a check for a new version is running
+    private static boolean downloading = false;   // the new APK is being downloaded
+    private static Info offerPending = null;      // a newer version is known: its dialog is shown until it is installed
+    private static int started = 0;               // started activities: 0 -> 1 means the app came to the foreground
+    private static long lastCheckStart = 0;
+    private static AlertDialog permDialog;
     private static boolean cancelDownload = false;
-    private static boolean storedChecked = false;
     private static int failCount = 0;
     private static long nextTry = 0;
-    private static long shownCode = -1;
 
     private static File readyApk;
     private static boolean installWanted = false;
@@ -184,21 +187,28 @@ public class GhmProvider extends ContentProvider {
         app = a;
         a.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity activity, Bundle b) { }
-            @Override public void onActivityStarted(Activity activity) { }
+            @Override public void onActivityStarted(Activity activity) {
+                started++;
+                if (started == 1) foregroundEntry(); // the app was opened (or came back): look for an update right now
+            }
             @Override public void onActivityResumed(Activity activity) {
                 current = activity;
+                askNotifyOnce(activity);
                 if (readyApk != null && installWanted) {
                     tryInstall(activity);
                     return;
                 }
                 if (activity instanceof GhmSettingsActivity) return;
-                showStoredOffer();
-                if (!working && System.currentTimeMillis() >= nextTry) startCheck();
+                ensureOfferShown();
+                // a long session: look again every 30 minutes
+                if (!checking && System.currentTimeMillis() - lastCheckStart > RECHECK_MS) startCheck();
             }
             @Override public void onActivityPaused(Activity activity) {
                 if (current == activity) current = null;
             }
-            @Override public void onActivityStopped(Activity activity) { }
+            @Override public void onActivityStopped(Activity activity) {
+                started = Math.max(0, started - 1);
+            }
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle b) { }
             @Override public void onActivityDestroyed(Activity activity) {
                 if (shown != null && shownOwner == activity) {
@@ -223,7 +233,7 @@ public class GhmProvider extends ContentProvider {
                 @Override public void onAvailable(Network network) {
                     UI.post(new Runnable() {
                         @Override public void run() {
-                            if (failCount > 0 && !working && current != null) startCheck();
+                            if (failCount > 0 && !checking && current != null) startCheck();
                         }
                     });
                 }
@@ -256,9 +266,35 @@ public class GhmProvider extends ContentProvider {
         return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** The app came to the foreground (fresh start, or reopened): load the known update and check again at once. */
+    private static void foregroundEntry() {
+        loadStoredOffer();
+        if (!checking && System.currentTimeMillis() - lastCheckStart > 10000L) startCheck();
+    }
+
+    /**
+     * An update that is known stays on screen until it is installed: if its dialog is not showing (it was closed by
+     * a screen change, or the user came back from the installer), it is shown again.
+     */
+    private static void ensureOfferShown() {
+        Info o = offerPending;
+        if (o == null) return;
+        if (o.code <= installedCode()) {
+            offerPending = null;
+            return;
+        }
+        Activity act = current;
+        if (act == null || act.isFinishing() || act instanceof GhmSettingsActivity) return;
+        if (downloading) return;
+        if (shown != null && shown.isShowing()) return;
+        if (permDialog != null && permDialog.isShowing()) return;
+        showOffer(o);
+    }
+
     private static void startCheck() {
         if (app == null) return;
-        working = true;
+        checking = true;
+        lastCheckStart = System.currentTimeMillis();
         new Thread(new Runnable() {
             @Override public void run() {
                 Info r = null;
@@ -278,7 +314,7 @@ public class GhmProvider extends ContentProvider {
     }
 
     private static void finished(Info info, boolean ok) {
-        working = false;
+        checking = false;
         long now = System.currentTimeMillis();
         if (!ok) {
             failCount++;
@@ -286,7 +322,7 @@ public class GhmProvider extends ContentProvider {
             nextTry = now + wait;
             UI.postDelayed(new Runnable() {
                 @Override public void run() {
-                    if (!working && current != null && System.currentTimeMillis() >= nextTry) startCheck();
+                    if (!checking && current != null && System.currentTimeMillis() >= nextTry) startCheck();
                 }
             }, wait + 500);
             return;
@@ -294,11 +330,13 @@ public class GhmProvider extends ContentProvider {
         failCount = 0;
         nextTry = now + RECHECK_MS;
         if (info == null || info.code <= installedCode()) {
+            offerPending = null;
             prefs().edit().remove("offer").apply();
             return;
         }
         storeOffer(info);
-        if (shownCode != info.code) showOffer(info);
+        offerPending = info;
+        ensureOfferShown();
     }
 
     private static void storeOffer(Info i) {
@@ -310,14 +348,12 @@ public class GhmProvider extends ContentProvider {
         }
     }
 
-    /** An update found earlier is shown again at the next start even without internet. */
-    private static void showStoredOffer() {
-        if (storedChecked) return;
-        storedChecked = true;
+    /** An update found earlier is remembered, so it is shown at the next start even without internet. */
+    private static void loadStoredOffer() {
         try {
-            String s = prefs().getString("offer", null);
-            if (s == null) return;
-            JSONObject o = new JSONObject(s);
+            String st = prefs().getString("offer", null);
+            if (st == null) return;
+            JSONObject o = new JSONObject(st);
             Info i = new Info();
             i.code = o.getLong("code");
             i.name = o.optString("name");
@@ -325,9 +361,10 @@ public class GhmProvider extends ContentProvider {
             i.url = o.optString("url");
             i.size = o.optLong("size");
             i.sha256 = o.optString("sha");
-            if (i.code > installedCode() && shownCode != i.code) {
-                showOffer(i);
-            } else if (i.code <= installedCode()) {
+            if (i.code > installedCode()) {
+                offerPending = i;
+            } else {
+                offerPending = null;
                 prefs().edit().remove("offer").apply();
             }
         } catch (Exception ignored) {
@@ -510,7 +547,7 @@ public class GhmProvider extends ContentProvider {
         final Activity act = current;
         if (act == null || act.isFinishing()) return;
         if (shown != null && shown.isShowing()) return;
-        shownCode = info.code;
+        cancelUpdateNotification();
         final int pad = (int) (20 * act.getResources().getDisplayMetrics().density);
         final int maxH = act.getResources().getDisplayMetrics().heightPixels * 45 / 100;
         LinearLayout box = new LinearLayout(act);
@@ -542,17 +579,15 @@ public class GhmProvider extends ContentProvider {
         shownOwner = act;
         shown = new AlertDialog.Builder(act)
             .setTitle("Update available")
+            .setCancelable(false)
             .setView(box)
-            .setPositiveButton("Update Now", new DialogInterface.OnClickListener() {
+            .setPositiveButton("Update", new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface d, int w) { startDownload(act, info); }
-            })
-            .setNegativeButton("Later", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int w) { askNotifyOnce(act); }
             })
             .show();
     }
 
-    /** After "Later": ask once for the notification permission so a background check can remind the user. */
+    /** Asks once for the notification permission, so the background check can tell the user about a new version. */
     private static void askNotifyOnce(Activity a) {
         try {
             if (Build.VERSION.SDK_INT >= 33 && !prefs().getBoolean("asked_notify", false)
@@ -566,14 +601,14 @@ public class GhmProvider extends ContentProvider {
 
     /** Downloads the APK with a progress dialog, then opens the installer. */
     public static void startDownload(final Activity act, final Info info) {
-        if (working) return;
+        if (downloading) return;
         File old = new File(new File(app.getCacheDir(), "ghm_update"), APK_NAME);
         if (old.exists() && info.size > 0 && old.length() == info.size && prefs().getLong("downloaded_code", -1) == info.code) {
             readyApk = old;
             showDownloaded(act);
             return;
         }
-        working = true;
+        downloading = true;
         cancelDownload = false;
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -649,7 +684,7 @@ public class GhmProvider extends ContentProvider {
                 final String err = error;
                 UI.post(new Runnable() {
                     @Override public void run() {
-                        working = false;
+                        downloading = false;
                         try { dlg.dismiss(); } catch (Exception ignored) { }
                         shown = null;
                         shownOwner = null;
@@ -684,8 +719,14 @@ public class GhmProvider extends ContentProvider {
             })
             .setPositiveButton("Install", new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface d, int w) {
+                    // The dialog is still on screen while this runs. tryInstall() refuses to start while a dialog is
+                    // showing, which made the first tap on Install do nothing. Close it first, then install.
+                    try { d.dismiss(); } catch (Exception ignored) { }
+                    shown = null;
                     installWanted = true;
-                    tryInstall(act);
+                    UI.post(new Runnable() {
+                        @Override public void run() { tryInstall(act); }
+                    });
                 }
             })
             .show();
@@ -694,10 +735,9 @@ public class GhmProvider extends ContentProvider {
     /** Opens the Android installer. Asks for "Allow from this source" first when that permission is missing. */
     private static void tryInstall(final Activity act) {
         if (readyApk == null || !installWanted || act == null || act.isFinishing()) return;
-        if (shown != null && shown.isShowing()) return;
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-            shownOwner = act;
-            shown = new AlertDialog.Builder(act)
+            if (permDialog != null && permDialog.isShowing()) return;
+            permDialog = new AlertDialog.Builder(act)
                 .setTitle("Allow installing updates")
                 .setMessage("Android needs your permission to install the update. Tap Open settings, switch on Allow from this source, then come back: the installer opens by itself.")
                 .setPositiveButton("Open settings", new DialogInterface.OnClickListener() {
@@ -719,9 +759,23 @@ public class GhmProvider extends ContentProvider {
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(uri, "application/vnd.android.package-archive");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            act.startActivity(i);
+            try {
+                act.startActivity(i);
+            } catch (android.content.ActivityNotFoundException e) {
+                Intent j = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                j.setData(uri);
+                j.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(j);
+            }
         } catch (Exception e) {
             Toast.makeText(act, "Could not open the installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static void cancelUpdateNotification() {
+        try {
+            ((NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(4712);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -759,21 +813,29 @@ public class GhmProvider extends ContentProvider {
         try {
             if (Build.VERSION.SDK_INT >= 33
                 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
+            SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (sp.getLong("notified", -1) == i.code) return; // one notification per version
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) {
                 nm.createNotificationChannel(new NotificationChannel("ghm_update", "App updates", NotificationManager.IMPORTANCE_DEFAULT));
             }
-            Intent open = new Intent(c, GhmSettingsActivity.class);
+            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            if (open == null) open = new Intent(c, GhmSettingsActivity.class);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             int flags = Build.VERSION.SDK_INT >= 23 ? (PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT) : PendingIntent.FLAG_UPDATE_CURRENT;
             PendingIntent pi = PendingIntent.getActivity(c, 0, open, flags);
+            CharSequence appName = c.getApplicationInfo().loadLabel(c.getPackageManager());
+            String line = "Version " + i.name + " is ready. Open the app to update.";
+            String notes = i.notes.length() > 400 ? i.notes.substring(0, 400) + "..." : i.notes;
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "ghm_update") : new Notification.Builder(c);
             b.setSmallIcon(c.getApplicationInfo().icon)
-                .setContentTitle("Update available")
-                .setContentText("Version " + i.name + " is ready. Tap to update.")
+                .setContentTitle(appName + ": update available")
+                .setContentText(line)
+                .setStyle(new Notification.BigTextStyle().bigText(notes.length() > 0 ? line + "\n\nWhat's new:\n" + notes : line))
                 .setContentIntent(pi)
                 .setAutoCancel(true);
             nm.notify(4712, b.build());
+            sp.edit().putLong("notified", i.code).apply();
         } catch (Throwable ignored) {
         }
     }
@@ -781,13 +843,29 @@ public class GhmProvider extends ContentProvider {
     private static void scheduleBackgroundCheck(Application a) {
         if (Build.VERSION.SDK_INT < 24) return;
         try {
+            NotificationManager nm = (NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.cancel(4712); // the app is open: the update dialog tells the user
+        } catch (Throwable ignored) {
+        }
+        try {
             JobScheduler js = (JobScheduler) a.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (js.getPendingJob(4711) != null) return;
-            JobInfo job = new JobInfo.Builder(4711, new ComponentName(a, GhmJobService.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(12L * 60L * 60L * 1000L)
-                .build();
-            js.schedule(job);
+            js.cancel(4711); // jobs of earlier versions (12 hours, 1 hour)
+            js.cancel(4713);
+            if (js.getPendingJob(4714) != null) return;
+            ComponentName cn = new ComponentName(a, GhmJobService.class);
+            try {
+                js.schedule(new JobInfo.Builder(4714, cn)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(30L * 60L * 1000L)
+                    .setPersisted(true)
+                    .build());
+            } catch (Exception e) {
+                // no permission to restart after a reboot: still check every hour while the phone stays on
+                js.schedule(new JobInfo.Builder(4714, cn)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(30L * 60L * 1000L)
+                    .build());
+            }
         } catch (Throwable ignored) {
         }
     }

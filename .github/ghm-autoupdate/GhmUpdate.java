@@ -26,7 +26,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 /**
- * GitHub Manager Auto Update for Java and Kotlin (JVM) programs (kit version 8). JDK only, no libraries.
+ * GitHub Manager Auto Update for Java and Kotlin (JVM) programs (kit version 10). JDK only, no libraries.
  * Added to your project automatically when the release is built, together with ghm_version.txt and one call
  * GhmUpdate.auto() at the start of main().
  *   - checks the latest GitHub Release in the background, retries after network errors,
@@ -353,10 +353,10 @@ public final class GhmUpdate {
                         scroll.setPreferredSize(new Dimension(520, 220));
                         panel.add(scroll, BorderLayout.CENTER);
                     }
-                    Object[] options = {"Later", "Update Now"};
+                    Object[] options = {"Update"};
                     int r = JOptionPane.showOptionDialog(null, panel, "Update available", JOptionPane.DEFAULT_OPTION,
-                        JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-                    if (r == 1) {
+                        JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+                    if (r == 0) {
                         new Thread(new Runnable() {
                             @Override public void run() { downloadAndTell(i); }
                         }).start();

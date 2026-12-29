@@ -1,4 +1,4 @@
-# GitHub Manager: build and publish an update release (kit version 8).
+# GitHub Manager: build and publish an update release (kit version 10).
 # Runs inside GitHub Actions for NVDA add-ons, Python, Lua and Java/Kotlin (JVM) projects.
 # It adds the update checker to the build only (your repository files are not committed), sets the version,
 # builds the file users download, and publishes a GitHub Release that the update checker reads.

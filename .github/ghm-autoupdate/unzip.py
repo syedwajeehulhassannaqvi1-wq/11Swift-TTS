@@ -1,4 +1,4 @@
-# GitHub Manager: extract uploaded zip files inside the repository (kit version 8).
+# GitHub Manager: extract uploaded zip files inside the repository (kit version 10).
 # Runs in GitHub Actions after the zip was uploaded: unpacks it safely, deletes the zip, commits and pushes.
 import os
 import subprocess

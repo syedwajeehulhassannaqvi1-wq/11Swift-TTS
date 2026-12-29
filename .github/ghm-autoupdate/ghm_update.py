@@ -1,4 +1,4 @@
-# GitHub Manager Auto Update for Python projects (kit version 8). Standard library only.
+# GitHub Manager Auto Update for Python projects (kit version 10). Standard library only.
 #
 # Added to your project automatically when the release is built:  ghm_update.py (this file),
 # ghm_version.py (the version of this build) and one line at the top of your main script that calls auto().
